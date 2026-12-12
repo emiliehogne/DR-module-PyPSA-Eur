@@ -1,0 +1,38 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it as below."
+type: software
+title: "Residential demand response in PyPSA-Eur"
+authors:
+  - family-names: "Høgne"
+    given-names: "Emilie Lysaker"
+    affiliation: "Norwegian University of Science and Technology (NTNU)"
+  - family-names: "Aarmo"
+    given-names: "Solveig"
+    affiliation: "Norwegian University of Science and Technology (NTNU)"
+  - family-names: "Torø"
+    given-names: "Karoline"
+    affiliation: "Norwegian University of Science and Technology (NTNU)"
+license: MIT
+keywords:
+  - demand response
+  - load shifting
+  - energy system modelling
+  - PyPSA-Eur
+references:
+  - type: software
+    title: "PyPSA-Eur: An open sector-coupled optimisation model of the European energy system"
+    version: "v2026.09.0"
+    repository-code: "https://github.com/PyPSA/pypsa-eur"
+    authors:
+      - name: "The PyPSA-Eur Authors"
+  - type: data
+    title: "openENTRANCE - Case Study 1 - Residential Demand Response - Data and Scripts"
+    doi: "10.5281/zenodo.7871106"
+    year: 2022
+    authors:
+      - family-names: "O'Reilly"
+        given-names: "Ryan"
+      - family-names: "Cohen"
+        given-names: "Jed"
+      - family-names: "Reichl"
+        given-names: "Johannes"

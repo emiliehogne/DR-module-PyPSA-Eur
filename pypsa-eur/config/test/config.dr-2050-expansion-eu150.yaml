@@ -1,0 +1,52 @@
+# 2050 capacity expansion, power only, WITHOUT DR (step 1 of the 2050 work).
+# All PyPSA-Eur countries, 150 nodes, 2013 weather, 2050 costs, zero CO2.
+# Layer on top of config.dr-test.yaml + config.dr-eu100.yaml, like the other EU runs:
+#
+#   snakemake -call results/EU150_2050_expansion_nodr/networks/solved_2050.nc \
+#     --configfile config/test/config.dr-test.yaml \
+#                  config/test/config.dr-eu100.yaml \
+#                  config/test/config.dr-2050-expansion-eu150.yaml \
+#                  config/config.solver-thesis.yaml
+
+run:
+  name: EU150_2050_expansion_nodr
+
+planning_horizons:
+- 2050
+
+# ---------- costs and CO2 ----------
+
+costs:
+  year: 2050
+  emission_prices:
+    enable: false
+
+co2_budget:
+  relative: false
+  upper: 0.0
+
+# ---------- space and time ----------
+
+clustering:
+  cluster_network:
+    n_clusters: 150
+  temporal:
+    averaging: false
+
+# ---------- what can be built ----------
+
+electricity:
+  extendable_carriers:
+    Generator: [solar, solar-hsat, onwind, offwind-ac, offwind-dc, offwind-float]
+    StorageUnit: []
+    Store: [battery, H2]
+    Link: []
+  powerplants_filter: "(DateOut > 2050 or DateOut != DateOut) and (DateIn < 2051 or DateIn != DateIn)"
+  transmission_limit: v1.25
+
+# ---------- demand ----------
+
+load:
+  demand_response:
+    enable: false
+  demand_file: data/demand_2050/eu150/electricity_demand_2050.nc

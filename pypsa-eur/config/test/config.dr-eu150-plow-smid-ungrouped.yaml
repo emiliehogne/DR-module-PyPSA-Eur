@@ -1,0 +1,8 @@
+# EU150 base case, ungrouped (one DR component per appliance).
+# Layer on top of config.dr-test.yaml + config.dr-eu100.yaml + config.dr-eu150-plow-smid.yaml.
+run:
+  name: EU150_w13_plow_smid_dr
+
+load:
+  demand_response:
+    group_by_shift: false

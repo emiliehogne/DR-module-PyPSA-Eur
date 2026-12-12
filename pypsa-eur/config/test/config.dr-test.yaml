@@ -1,0 +1,76 @@
+
+
+tutorial: false            
+
+run:
+  name: BE5_w13_base_dr
+  scenarios:
+    enable: false        
+    file: config/scenarios.dr.yaml
+  disable_progressbar: true
+  shared_resources:
+    policy: false
+
+foresight: overnight
+planning_horizons:
+- 2025                    
+
+countries:
+- BE
+
+
+costs:
+  year: 2025
+  emission_prices:
+    enable: true
+    co2: 74.35
+
+clustering:
+  cluster_network:
+    n_clusters: 5
+  temporal:
+    averaging: false    
+
+electricity:
+  extendable_carriers:    
+    Generator: [CCGT]     
+    StorageUnit: []
+    Store: []
+    Link: []
+  transmission_limit: v1.0   
+  estimate_renewable_capacities:
+    enable: true          
+    from_powerplantmatching: true
+    from_irenastat: true
+    year: 2024
+    expansion_limit: false
+    technology_mapping:
+      Offshore: offwind-ac
+      Onshore: onwind
+      PV: solar
+
+co2_budget:
+  relative: false
+  upper:                  
+
+conventional:
+  dynamic_fuel_price: false
+  unit_commitment: false
+
+
+
+solving:
+  solver:
+    name: highs           
+    options: highs-default
+  options:
+    transmission_losses: false
+    load_shedding:
+      enable: true        
+      default_cost: 100000   
+sector:
+  enabled: false         
+load:
+  demand_response:
+    enable: true
+  fixed_year: 2025

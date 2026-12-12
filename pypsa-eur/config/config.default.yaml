@@ -491,11 +491,51 @@ load:
   manual_adjustments: true
   scaling_factor: 1.0
   fixed_year: false
+  demand_file: null
   supplement_synthetic: true
   substation_only: true
   distribution_key:
     gdp: 0.6
     population: 0.4
+  demand_response:
+    enable: false
+    group_by_shift: false   # merge devices with equal shift_time and direction
+    data_dir: data/demand_response/achievable
+    activation_cost: 0.05   # EUR/MWh, applied per direction (per Link); cost per MWh shifted is therefore twice this value
+    devices:
+      WM:
+        shift_time: 6
+        direction: both
+      TD:
+        shift_time: 6
+        direction: both
+      DW:
+        shift_time: 6
+        direction: both
+      EV:
+        shift_time: 4
+        direction: delay
+      RF:
+        shift_time: 2
+        direction: delay
+      FR:
+        shift_time: 2
+        direction: delay
+      AC:
+        shift_time: 2
+        direction: delay
+      CP:
+        shift_time: 2
+        direction: delay
+      HP:
+        shift_time: 2
+        direction: advance
+      SH:
+        shift_time: 12
+        direction: advance
+      WH:
+        shift_time: 12
+        direction: advance
 
 # docs in https://pypsa-eur.readthedocs.io/en/latest/configuration/#pypsa_eur_cf
 pypsa_eur:
@@ -1203,6 +1243,7 @@ adjustments:
 solving:
   options:
     clip_p_max_pu: 0.01
+    fix_capacities_from: null
     load_shedding:
       enable: false
       default_cost: 100000

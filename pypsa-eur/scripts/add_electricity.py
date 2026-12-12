@@ -63,6 +63,7 @@ from scripts._helpers import (
     PYPSA_V1,
     rename_techs,
     update_p_nom_max,
+    dr_device_groups
 )
 
 if PYPSA_V1:
@@ -402,6 +403,137 @@ def attach_load(
     load *= scaling
 
     n.add("Load", load.columns, bus=load.columns, p_set=load, carrier="electricity")
+
+
+def attach_demand_response(
+    n: pypsa.Network,
+    profile_fn: str,
+    devices: dict,
+    activation_cost: float = 0.05,
+) -> None:
+    """
+    Attach residential demand response (load shifting) to the network, one
+    DR set per bus and per device, from real per-device up/down shift
+    potential profiles (see scripts/build_demand_response_profile.py).
+
+    For each (bus, device) with any nonzero potential this adds:
+      - a DR bus
+      - a Link "DR {device} up"   (electricity bus -> DR bus): extra load now
+      - a Link "DR {device} down" (DR bus -> electricity bus): less load now
+      - a Store on the DR bus: e[h] = DR_act[h]
+            DR_act > 0  load advanced (consumed earlier)
+            DR_act < 0  load delayed  (consumed later)
+
+    The Store bookkeeping gives the balance constraint
+        DR_act[h] = DR_act[h-1] + L_up[h] - L_down[h]
+    and e_cyclic=True gives the end balance DR_act[end] = DR_act[0].
+    The per-device S-hour recovery constraints are added separately in
+    data/custom_extra_functionality.py.
+
+    `direction` bounds the Store, not the Links: a "delay"-only device still
+    gets both Links (shifting needs both an initial reduction and a later
+    make-up) but can only ever be net delayed (e_max_pu=0); "advance"-only
+    is the mirror (e_min_pu=0); "both" is unrestricted (-1/1).
+
+    Parameters
+    ----------
+    n : pypsa.Network
+        Network that already has its electricity Loads attached.
+    profile_fn : str
+        Path to the demand_response_profile_{horizon}.nc file built by
+        scripts/build_demand_response_profile.py (dims time, bus, device;
+        variables dr_max_down, dr_max_up, in MW).
+    devices : dict
+        Mapping device code -> {"shift_time": int, "direction": "delay" |
+        "advance" | "both"}, from config load.demand_response.devices.
+    activation_cost : float
+        Small cost on DR activation (€/MWh per direction/Link, from config
+        load.demand_response.activation_cost), applied identically to both
+        the up and the down Link. Breaks ties so the solver does not run up
+        and down in the same hour.
+    """
+    ds = xr.open_dataset(profile_fn)
+    e_bounds = {"both": (-1.0, 1.0), "delay": (-1.0, 0.0), "advance": (0.0, 1.0)}
+
+    dr_marginal_cost = activation_cost  # €/MWh, applied per direction (Link)
+
+
+    n.add("Carrier", [f"DR {dev}" for dev in devices])
+    n.add("Carrier", [f"DR {dev} up" for dev in devices])
+    n.add("Carrier", [f"DR {dev} down" for dev in devices])
+
+    n_combinations = 0
+    for dev, cfg in devices.items():
+        down = ds["dr_max_down"].sel(device=dev).to_pandas()  # MW, time x bus
+        up = ds["dr_max_up"].sel(device=dev).to_pandas()
+
+        peak_down = down.max()
+        peak_up = up.max()
+        # Only drop a (bus, device) combination if there's no potential in
+        # either direction; keep both Links whenever either side is nonzero,
+        # so carrier/component names stay aligned across devices for the
+        # custom_extra_functionality.py constraints.
+        active = peak_down.index[(peak_down > 0) | (peak_up > 0)]
+        if active.empty:
+            continue
+        n_combinations += len(active)
+
+        dr_buses = active + f" DR {dev}"
+        n.add("Bus", dr_buses, location=active, carrier=f"DR {dev}", unit="MWh_el")
+
+        p_nom_up = peak_up.reindex(active)
+        p_nom_down = peak_down.reindex(active)
+
+        n.add(
+            "Link",
+            active + f" DR {dev} up",
+            bus0=active,
+            bus1=dr_buses,
+            carrier=f"DR {dev} up",
+            p_nom=p_nom_up.to_numpy(),
+            p_max_pu=up[active]
+            .div(p_nom_up.replace(0, 1), axis=1)
+            .set_axis(active + f" DR {dev} up", axis=1),
+            marginal_cost=dr_marginal_cost,
+            efficiency=1.0,
+        )
+        n.add(
+            "Link",
+            active + f" DR {dev} down",
+            bus0=dr_buses,
+            bus1=active,
+            carrier=f"DR {dev} down",
+            p_nom=p_nom_down.to_numpy(),
+            p_max_pu=down[active]
+            .div(p_nom_down.replace(0, 1), axis=1)
+            .set_axis(active + f" DR {dev} down", axis=1),
+            marginal_cost=dr_marginal_cost,
+            efficiency=1.0,
+        )
+
+        # DR_act: the running balance. Sized off whichever direction (up or
+        # down) has the larger peak, so the Store never binds before the
+        # per-device recovery constraints in custom_extra_functionality.py do.
+        e_min, e_max = e_bounds[cfg["direction"]]
+        e_nom = cfg["shift_time"] * np.maximum(
+            p_nom_up.to_numpy(), p_nom_down.to_numpy()
+        )
+        n.add(
+            "Store",
+            dr_buses,
+            bus=dr_buses,
+            carrier=f"DR {dev}",
+            e_nom=e_nom,
+            e_min_pu=e_min,
+            e_max_pu=e_max,
+            e_cyclic=True,
+            standing_loss=0.0,
+        )
+
+    logger.info(
+        f"Added demand response for {len(devices)} device types "
+        f"({n_combinations} bus-device combinations with nonzero potential)."
+    )
 
 
 def set_transmission_costs(
@@ -1210,6 +1342,15 @@ def main(
         inputs["load"],
         params.load["scaling_factor"],
     )
+
+    dr = params.load["demand_response"]
+    if dr["enable"]:
+            attach_demand_response(
+            n,
+            inputs["dr_profile"],
+            dr_device_groups(dr["devices"], dr.get("group_by_shift", False)),
+            dr.get("activation_cost", 0.05),
+        )
 
     set_transmission_costs(
         n,
