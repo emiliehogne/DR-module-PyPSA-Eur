@@ -1,6 +1,6 @@
 # Residential demand response in PyPSA-Eur
 
-This repository contains the code and model configurations used in the master's thesis work of Emilie Lysaker Høgne, Solveig Aarmo and Karoline Torø at the Norwegian University of Science and Technology (NTNU).
+This repository contains the code and model configurations used in the specialisation project of Solveig Aarmo, Emilie Lysaker Høgne and Karoline Torø at the Norwegian University of Science and Technology (NTNU).
 
 We add residential demand response (load shifting) to [PyPSA-Eur](https://github.com/PyPSA/pypsa-eur), an open model of the European energy system, and use it to study how flexible household appliances affect the power system today (2025) and in a zero-emission system in 2050.
 
